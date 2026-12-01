@@ -1,6 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-
-export type StockStatus = "in-stock" | "low-stock" | "out-of-stock";
+import type { StockStatus } from "@/lib/stock";
 
 export function StockStatusBadge({ status }: { status: StockStatus }) {
   if (status === "in-stock") {

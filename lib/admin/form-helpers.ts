@@ -9,6 +9,23 @@ export function parseId(value: unknown) {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+// Several ids from checkboxes with the same name, without duplicates.
+export function parseIds(values: FormDataEntryValue[]) {
+  const ids = new Set<number>();
+  for (const value of values) {
+    const id = parseId(value);
+    if (id) ids.add(id);
+  }
+  return [...ids];
+}
+
+// Whole numbers only: no decimals, no signs, at most 9 digits.
+export function parseWholeNumber(value: FormDataEntryValue | null) {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return /^\d{1,9}$/.test(text) ? Number(text) : null;
+}
+
 // MySQL "duplicate value" error from Prisma
 export function isUniqueError(error: unknown) {
   return (

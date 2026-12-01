@@ -1,36 +1,29 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MdArrowBack, MdDeleteOutline } from "react-icons/md";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/checkout/field";
 import { PageHeader } from "@/components/admin/page-header";
 import { DeleteDialog } from "@/components/admin/list/delete-dialog";
 import { ImageUploadField } from "@/components/admin/forms/image-upload-field";
 import { MultiSelectField } from "@/components/admin/forms/multi-select-field";
-
-const BRANDS = ["Brand one", "Brand two", "Brand three", "Brand four"];
-const CATEGORIES = ["Category one", "Category two", "Category three", "Category four"];
-const SUBCATEGORY_GROUPS = [
-  { label: "Category one", items: ["Subcategory one", "Subcategory two"] },
-  { label: "Category two", items: ["Subcategory three", "Subcategory four"] },
-  { label: "Category three", items: ["Subcategory five"] },
-];
-const PROMOTIONS = ["Promotion one", "Promotion two", "Promotion three"];
+import { PromotionsField } from "@/components/admin/forms/promotions-field";
+import type {
+  ActionResult,
+  ProductFormData,
+  ProductFormOptions,
+} from "@/lib/admin/types";
 
 const IMAGE_LABELS = ["Cover", "Image 2", "Image 3", "Image 4", "Image 5", "Image 6"];
+
+const selectClass =
+  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 type SectionCardProps = {
   title: string;
@@ -51,21 +44,51 @@ function SectionCard({ title, description, children }: SectionCardProps) {
 }
 
 type ProductFormProps = {
-  mode: "add" | "edit";
+  options: ProductFormOptions;
+  product?: ProductFormData;
+  saveAction: (formData: FormData) => Promise<ActionResult>;
+  deleteAction?: (id: number) => Promise<ActionResult>;
 };
 
-export function ProductForm({ mode }: ProductFormProps) {
+export function ProductForm({
+  options,
+  product,
+  saveAction,
+  deleteAction,
+}: ProductFormProps) {
   const router = useRouter();
-  const isEdit = mode === "edit";
+  const isEdit = product !== undefined;
+  const [error, setError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    router.push("/admin/products");
+    const formData = new FormData(e.currentTarget);
+    setError(null);
+
+    startTransition(async () => {
+      const result = await saveAction(formData);
+      if (result.error) setError(result.error);
+      else router.push("/admin/products");
+    });
+  }
+
+  function handleDelete() {
+    if (!product || !deleteAction) return;
+    setError(null);
+
+    startTransition(async () => {
+      const result = await deleteAction(product.id);
+      if (result.error) setError(result.error);
+      else router.push("/admin/products");
+    });
   }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      {product && <input type="hidden" name="id" value={product.id} />}
+
       <div className="flex flex-col gap-3">
         <Link
           href="/admin/products"
@@ -92,28 +115,30 @@ export function ProductForm({ mode }: ProductFormProps) {
               <Field id="product-name" label="Name" className="sm:col-span-2">
                 <Input
                   id="product-name"
-                  placeholder="Product name"
-                  defaultValue={isEdit ? "Product name placeholder" : undefined}
+                  name="name"
+                  required
+                  maxLength={150}
+                  defaultValue={product?.name}
                 />
               </Field>
 
               <Field id="product-description" label="Description" className="sm:col-span-2">
                 <Textarea
                   id="product-description"
+                  name="description"
                   rows={6}
-                  placeholder="Describe the product"
-                  defaultValue={
-                    isEdit ? "Description placeholder for this product." : undefined
-                  }
+                  maxLength={5000}
+                  defaultValue={product?.description}
                 />
               </Field>
 
               <Field id="product-sku" label="SKU (optional)">
                 <Input
                   id="product-sku"
-                  placeholder="000000"
+                  name="sku"
+                  maxLength={50}
                   className="tabular-nums"
-                  defaultValue={isEdit ? "000000" : undefined}
+                  defaultValue={product?.sku ?? undefined}
                 />
               </Field>
             </div>
@@ -125,12 +150,14 @@ export function ProductForm({ mode }: ProductFormProps) {
                 <div className="relative">
                   <Input
                     id="product-price"
+                    name="price"
                     type="number"
-                    inputMode="decimal"
-                    min={0}
-                    placeholder="0"
+                    inputMode="numeric"
+                    min={1}
+                    step={1}
+                    required
                     className="pe-12 tabular-nums"
-                    defaultValue={isEdit ? 0 : undefined}
+                    defaultValue={product?.price}
                   />
                   <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
                     DH
@@ -141,13 +168,14 @@ export function ProductForm({ mode }: ProductFormProps) {
               <Field id="product-quantity" label="Quantity in stock">
                 <Input
                   id="product-quantity"
+                  name="quantity"
                   type="number"
                   inputMode="numeric"
                   min={0}
                   step={1}
-                  placeholder="0"
+                  required
                   className="tabular-nums"
-                  defaultValue={isEdit ? 0 : undefined}
+                  defaultValue={product?.quantity ?? 0}
                 />
               </Field>
             </div>
@@ -161,22 +189,28 @@ export function ProductForm({ mode }: ProductFormProps) {
               <Field id="product-ram" label="RAM">
                 <Input
                   id="product-ram"
+                  name="ram"
+                  maxLength={100}
                   placeholder="16 GB"
-                  defaultValue={isEdit ? "16 GB" : undefined}
+                  defaultValue={product?.ram ?? undefined}
                 />
               </Field>
               <Field id="product-cpu" label="CPU">
                 <Input
                   id="product-cpu"
+                  name="cpu"
+                  maxLength={100}
                   placeholder="Processor"
-                  defaultValue={isEdit ? "CPU placeholder" : undefined}
+                  defaultValue={product?.cpu ?? undefined}
                 />
               </Field>
               <Field id="product-storage" label="Storage">
                 <Input
                   id="product-storage"
+                  name="storage"
+                  maxLength={100}
                   placeholder="512 GB SSD"
-                  defaultValue={isEdit ? "512 GB SSD" : undefined}
+                  defaultValue={product?.storage ?? undefined}
                 />
               </Field>
             </div>
@@ -185,9 +219,10 @@ export function ProductForm({ mode }: ProductFormProps) {
           <SectionCard title="Images">
             <ImageUploadField
               label="Product images"
-              hint="Up to 6 images. The first one is the cover shown in the store."
+              hint="Up to 6 images, JPG, PNG or WebP, 5 MB max each. The cover is required."
               max={6}
               slotLabels={IMAGE_LABELS}
+              defaultImages={product?.images}
               columnsClassName="grid-cols-2 sm:grid-cols-3"
               aspectClassName="aspect-square"
               idPrefix="product-image"
@@ -199,52 +234,56 @@ export function ProductForm({ mode }: ProductFormProps) {
         <div className="flex flex-col gap-6 lg:col-span-4">
           <SectionCard title="Organization">
             <Field id="product-brand" label="Brand">
-              <Select defaultValue={isEdit ? BRANDS[0] : undefined}>
-                <SelectTrigger id="product-brand" className="w-full">
-                  <SelectValue placeholder="Select a brand" />
-                </SelectTrigger>
-                <SelectContent>
-                  {BRANDS.map((brand) => (
-                    <SelectItem key={brand} value={brand}>
-                      {brand}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <select
+                id="product-brand"
+                name="brandId"
+                defaultValue={product?.brandId ?? ""}
+                className={selectClass}
+              >
+                <option value="">No brand</option>
+                {options.brands.map((brand) => (
+                  <option key={brand.id} value={brand.id}>
+                    {brand.name}
+                  </option>
+                ))}
+              </select>
             </Field>
 
             <MultiSelectField
+              name="categoryIds"
               label="Categories"
-              groups={[{ items: CATEGORIES }]}
-              defaultSelected={isEdit ? [CATEGORIES[0]] : []}
-              idPrefix="product-categories"
+              groups={[{ items: options.categories }]}
+              defaultSelected={product?.categoryIds}
+              emptyMessage="Create a category first."
+              idPrefix="product-category"
             />
 
             <MultiSelectField
+              name="subcategoryIds"
               label="Subcategories"
-              groups={SUBCATEGORY_GROUPS}
-              defaultSelected={isEdit ? ["Subcategory one"] : []}
-              idPrefix="product-subcategories"
+              groups={options.subcategoryGroups}
+              defaultSelected={product?.subcategoryIds}
+              emptyMessage="Create a subcategory first."
+              idPrefix="product-subcategory"
             />
 
-            <MultiSelectField
-              label="Promotions"
-              hint="The product appears in every promotion you tick."
-              groups={[{ items: PROMOTIONS }]}
-              defaultSelected={isEdit ? [PROMOTIONS[0]] : []}
-              idPrefix="product-promotions"
+            <PromotionsField
+              promotions={options.promotions}
+              defaults={product?.promotions ?? []}
             />
           </SectionCard>
 
-          {isEdit && (
+          {isEdit && deleteAction && (
             <Card className="gap-3 border-destructive/40 p-6">
               <h2 className="font-semibold text-destructive">Danger zone</h2>
               <p className="text-sm text-muted-foreground">
-                Deleting a product removes it from the store and cannot be undone.
+                Deleting a product removes it from the store, with its images and discounts.
+                This cannot be undone.
               </p>
               <Button
                 type="button"
                 variant="outline"
+                disabled={pending}
                 className="w-full border-destructive/40 text-destructive hover:bg-destructive/10"
                 onClick={() => setDeleteOpen(true)}
               >
@@ -257,20 +296,29 @@ export function ProductForm({ mode }: ProductFormProps) {
       </div>
 
       {/* Sticky action bar */}
-      <div className="sticky bottom-0 -mx-4 -mb-4 flex justify-end gap-2 border-t bg-background p-4 md:-mx-6 md:-mb-6 md:px-6">
+      <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center justify-end gap-3 border-t bg-background p-4 md:-mx-6 md:-mb-6 md:px-6">
+        {error && (
+          <p role="alert" className="me-auto text-sm font-medium text-destructive">
+            {error}
+          </p>
+        )}
         <Link href="/admin/products" className={buttonVariants({ variant: "outline" })}>
           Cancel
         </Link>
-        <Button type="submit">{isEdit ? "Save changes" : "Create product"}</Button>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving..." : isEdit ? "Save changes" : "Create product"}
+        </Button>
       </div>
 
-      <DeleteDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        entityLabel="product"
-        name="Product name placeholder"
-        onConfirm={() => router.push("/admin/products")}
-      />
+      {product && (
+        <DeleteDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          entityLabel="product"
+          name={product.name}
+          onConfirm={handleDelete}
+        />
+      )}
     </form>
   );
 }

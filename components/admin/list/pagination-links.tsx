@@ -9,11 +9,20 @@ type PaginationLinksProps = {
   page: number;
   totalPages: number;
   total: number;
+  extraParams?: Record<string, string>;
 };
 
-function pageHref(basePath: string, q: string, page: number) {
+function pageHref(
+  basePath: string,
+  q: string,
+  extraParams: Record<string, string>,
+  page: number
+) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
+  for (const [key, value] of Object.entries(extraParams)) {
+    if (value) params.set(key, value);
+  }
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `${basePath}?${query}` : basePath;
@@ -25,6 +34,7 @@ export function PaginationLinks({
   page,
   totalPages,
   total,
+  extraParams = {},
 }: PaginationLinksProps) {
   const from = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const to = Math.min(page * PAGE_SIZE, total);
@@ -42,7 +52,7 @@ export function PaginationLinks({
       <div className="flex items-center gap-2">
         {page > 1 ? (
           <Link
-            href={pageHref(basePath, q, page - 1)}
+            href={pageHref(basePath, q, extraParams, page - 1)}
             aria-label="Previous page"
             className={buttonVariants({ variant: "outline", size: "icon" })}
           >
@@ -56,7 +66,7 @@ export function PaginationLinks({
 
         {page < totalPages ? (
           <Link
-            href={pageHref(basePath, q, page + 1)}
+            href={pageHref(basePath, q, extraParams, page + 1)}
             aria-label="Next page"
             className={buttonVariants({ variant: "outline", size: "icon" })}
           >
