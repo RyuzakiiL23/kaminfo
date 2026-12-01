@@ -12,6 +12,11 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  experimental: {
+    serverActions: {
+      bodySizeLimit: 32 * 1024 * 1024,
+    },
+  },
 };
 
 export default nextConfig;

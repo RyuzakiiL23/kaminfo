@@ -1,3 +1,6 @@
+"use client";
+
+import Image from "next/image";
 import { MdImage } from "react-icons/md";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -9,29 +12,38 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { RowActions } from "@/components/admin/list/row-actions";
+import type { EntityRow } from "@/lib/admin/types";
 
 type EntityTableProps = {
+  rows: EntityRow[];
   entityLabel: string;
-  onEdit: () => void;
+  emptyMessage: string;
   extraColumn?: string;
-  rows?: number;
+  onEdit: (row: EntityRow) => void;
+  onDelete: (row: EntityRow) => void | Promise<void>;
 };
 
-function Thumb({ className = "size-10" }: { className?: string }) {
+function Thumb({ src, className = "size-10" }: { src?: string | null; className?: string }) {
   return (
     <div
-      className={`flex shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground ${className}`}
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground ${className}`}
     >
-      <MdImage className="size-4" aria-hidden />
+      {src ? (
+        <Image src={src} alt="" fill unoptimized className="object-cover" />
+      ) : (
+        <MdImage className="size-4" aria-hidden />
+      )}
     </div>
   );
 }
 
 export function EntityTable({
+  rows,
   entityLabel,
-  onEdit,
+  emptyMessage,
   extraColumn,
-  rows = 6,
+  onEdit,
+  onDelete,
 }: EntityTableProps) {
   return (
     <Table>
@@ -51,41 +63,55 @@ export function EntityTable({
       </TableHeader>
 
       <TableBody>
-        {Array.from({ length: rows }).map((_, i) => (
-          <TableRow key={i}>
+        {rows.length === 0 && (
+          <TableRow>
+            <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
+              {emptyMessage}
+            </TableCell>
+          </TableRow>
+        )}
+
+        {rows.map((row) => (
+          <TableRow key={row.id}>
             <TableCell className="ps-5">
               <div className="flex items-center gap-3">
-                <Thumb />
-                <span className="truncate text-sm font-semibold">Name placeholder</span>
+                <Thumb src={row.image1} />
+                <span className="truncate text-sm font-semibold">{row.name}</span>
               </div>
             </TableCell>
 
             <TableCell className="hidden max-w-xs truncate text-sm text-muted-foreground md:table-cell">
-              Short description placeholder for this {entityLabel}.
+              {row.description || "—"}
             </TableCell>
 
             {extraColumn && (
               <TableCell className="hidden sm:table-cell">
-                <Badge variant="secondary">Category one</Badge>
+                {row.extra && <Badge variant="secondary">{row.extra}</Badge>}
               </TableCell>
             )}
 
             <TableCell className="hidden lg:table-cell">
               <div className="flex gap-1.5">
-                <Thumb className="size-8" />
-                <Thumb className="size-8" />
+                <Thumb src={row.image1} className="size-8" />
+                <Thumb src={row.image2} className="size-8" />
               </div>
             </TableCell>
 
             <TableCell className="hidden text-end text-sm tabular-nums sm:table-cell">
-              00
+              {row.productCount}
             </TableCell>
 
             <TableCell className="pe-5">
               <RowActions
                 entityLabel={entityLabel}
-                name="Name placeholder"
-                onEdit={onEdit}
+                name={row.name}
+                onEdit={() => onEdit(row)}
+                onDelete={() => onDelete(row)}
+                deleteNote={
+                  row.productCount > 0
+                    ? `${row.productCount} linked product(s) will be kept but will no longer be linked to it.`
+                    : undefined
+                }
               />
             </TableCell>
           </TableRow>

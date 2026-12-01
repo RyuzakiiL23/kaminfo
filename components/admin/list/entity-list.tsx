@@ -1,114 +1,137 @@
 "use client";
 
 import { useState } from "react";
-import { MdAdd, MdSearch, MdChevronLeft, MdChevronRight } from "react-icons/md";
+import Form from "next/form";
+import { MdAdd, MdSearch } from "react-icons/md";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { PageHeader } from "@/components/admin/page-header";
 import { EntityTable } from "@/components/admin/list/entity-table";
+import { PaginationLinks } from "@/components/admin/list/pagination-links";
 import { EntityFormSheet } from "@/components/admin/forms/entity-form-sheet";
+import type { ActionResult, EntityRow, SelectOption } from "@/lib/admin/types";
 
 type EntityListProps = {
   title: string;
   description: string;
   entityLabel: string;
+  basePath: string;
+  rows: EntityRow[];
+  total: number;
+  page: number;
+  totalPages: number;
+  q: string;
+  saveAction: (formData: FormData) => Promise<ActionResult>;
+  deleteAction: (id: number) => Promise<ActionResult>;
   extraColumn?: string;
-  filterPlaceholder?: string;
-  parentCategory?: boolean;
+  parentOptions?: SelectOption[];
+  parentLabel?: string;
+  withActive?: boolean;
 };
 
 export function EntityList({
   title,
   description,
   entityLabel,
+  basePath,
+  rows,
+  total,
+  page,
+  totalPages,
+  q,
+  saveAction,
+  deleteAction,
   extraColumn,
-  filterPlaceholder,
-  parentCategory = false,
+  parentOptions,
+  parentLabel,
+  withActive,
 }: EntityListProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [mode, setMode] = useState<"add" | "edit">("add");
+  const [editing, setEditing] = useState<EntityRow | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
 
-  function openSheet(nextMode: "add" | "edit") {
-    setMode(nextMode);
+  function openSheet(row: EntityRow | null) {
+    setEditing(row);
+    setFormKey((key) => key + 1);
     setSheetOpen(true);
+  }
+
+  async function handleDelete(row: EntityRow) {
+    setMessage(null);
+    const result = await deleteAction(row.id);
+    if (result.error) setMessage(result.error);
   }
 
   return (
     <>
       <PageHeader title={title} description={description}>
-        <Button onClick={() => openSheet("add")}>
+        <Button onClick={() => openSheet(null)}>
           <MdAdd className="size-5" aria-hidden />
           Add {entityLabel}
         </Button>
       </PageHeader>
 
+      {message && (
+        <p
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium text-destructive"
+        >
+          {message}
+        </p>
+      )}
+
       <Card className="gap-0 p-0">
-        {/* Toolbar */}
-        <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
+        <div className="border-b p-4">
+          <Form action={basePath} className="relative">
             <MdSearch
               className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
               aria-hidden
             />
             <Input
               type="search"
-              placeholder={`Search ${title.toLowerCase()}...`}
+              name="q"
+              defaultValue={q}
+              placeholder={`Search ${title.toLowerCase()}... (press Enter)`}
               aria-label={`Search ${title.toLowerCase()}`}
               className="ps-10"
             />
-          </div>
-
-          {filterPlaceholder && (
-            <Select>
-              <SelectTrigger className="w-full sm:w-52" aria-label={filterPlaceholder}>
-                <SelectValue placeholder={filterPlaceholder} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="one">Option one</SelectItem>
-                <SelectItem value="two">Option two</SelectItem>
-                <SelectItem value="three">Option three</SelectItem>
-              </SelectContent>
-            </Select>
-          )}
+          </Form>
         </div>
 
         <EntityTable
+          rows={rows}
           entityLabel={entityLabel}
+          emptyMessage={
+            q
+              ? `No ${title.toLowerCase()} match "${q}".`
+              : `No ${title.toLowerCase()} yet.`
+          }
           extraColumn={extraColumn}
-          onEdit={() => openSheet("edit")}
+          onEdit={openSheet}
+          onDelete={handleDelete}
         />
 
-        {/* Footer */}
-        <div className="flex items-center justify-between gap-3 border-t p-4">
-          <p className="text-sm text-muted-foreground">
-            Showing <span className="font-semibold text-foreground">1–6</span> of{" "}
-            <span className="font-semibold text-foreground">00</span>
-          </p>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" aria-label="Previous page" disabled>
-              <MdChevronLeft className="size-5" aria-hidden />
-            </Button>
-            <Button variant="outline" size="icon" aria-label="Next page">
-              <MdChevronRight className="size-5" aria-hidden />
-            </Button>
-          </div>
-        </div>
+        <PaginationLinks
+          basePath={basePath}
+          q={q}
+          page={page}
+          totalPages={totalPages}
+          total={total}
+        />
       </Card>
 
       <EntityFormSheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}
-        mode={mode}
+        formKey={formKey}
         entityLabel={entityLabel}
-        withParentCategory={parentCategory}
+        row={editing}
+        action={saveAction}
+        parentOptions={parentOptions}
+        parentLabel={parentLabel}
+        withActive={withActive}
       />
     </>
   );

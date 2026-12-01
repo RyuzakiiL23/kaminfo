@@ -2,8 +2,15 @@ import type { ReactNode } from "react";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { AdminTopbar } from "@/components/admin/admin-topbar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { requireAdmin } from "@/lib/auth/require-admin";
 
-export default function AdminLayout({ children }: { children: ReactNode }) {
+// The admin area is private and always dynamic, so it is exempt from the
+// instant navigation check.
+export const instant = false;
+
+export default async function AdminLayout({ children }: { children: ReactNode }) {
+  await requireAdmin();
+
   return (
     <SidebarProvider>
       <AdminSidebar />

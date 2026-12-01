@@ -16,9 +16,17 @@ type RowActionsProps = {
   entityLabel: string;
   name: string;
   onEdit: () => void;
+  onDelete?: () => void | Promise<void>;
+  deleteNote?: string;
 };
 
-export function RowActions({ entityLabel, name, onEdit }: RowActionsProps) {
+export function RowActions({
+  entityLabel,
+  name,
+  onEdit,
+  onDelete,
+  deleteNote,
+}: RowActionsProps) {
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   return (
@@ -52,6 +60,7 @@ export function RowActions({ entityLabel, name, onEdit }: RowActionsProps) {
         onOpenChange={setDeleteOpen}
         entityLabel={entityLabel}
         name={name}
+        onConfirm={onDelete}
       />
     </>
   );
