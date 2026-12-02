@@ -1,36 +1,51 @@
+"use client";
+
+import { useState } from "react";
 import { MdTune } from "react-icons/md";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
-  SheetFooter,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
-  SheetTrigger,
 } from "@/components/ui/sheet";
 import { CatalogFilters } from "@/components/catalog/catalog-filters";
+import { catalogHref, type CatalogParams } from "@/lib/store/catalog";
+import type { CatalogFilterOptions } from "@/lib/store/types";
 
-export function MobileFilters() {
+type MobileFiltersProps = {
+  params: CatalogParams;
+  options: CatalogFilterOptions;
+};
+
+export function MobileFilters({ params, options }: MobileFiltersProps) {
+  const [open, setOpen] = useState(false);
+
   return (
-    <Sheet>
-      <SheetTrigger render={<Button variant="outline" className="lg:hidden" />}>
+    <>
+      <Button variant="outline" className="lg:hidden" onClick={() => setOpen(true)}>
         <MdTune className="size-[18px]" aria-hidden />
         Filters
-      </SheetTrigger>
-      <SheetContent side="left" className="flex w-full max-w-sm flex-col gap-0 p-0">
-        <SheetHeader className="border-b">
-          <SheetTitle>Filters</SheetTitle>
-        </SheetHeader>
-        <div className="flex-1 overflow-y-auto px-4">
-          <CatalogFilters idPrefix="mobile" />
-        </div>
-        <SheetFooter className="flex-row gap-2 border-t">
-          <Button variant="outline" className="flex-1">
-            Clear all
-          </Button>
-          <Button className="flex-1">Show results</Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+      </Button>
+
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="left" className="flex w-full flex-col gap-0 p-0 sm:max-w-sm">
+          <SheetHeader className="border-b">
+            <SheetTitle>Filters</SheetTitle>
+            <SheetDescription className="sr-only">Filter the products</SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 overflow-y-auto p-4">
+            <CatalogFilters
+              key={catalogHref(params)}
+              idPrefix="mobile"
+              params={params}
+              options={options}
+              onNavigate={() => setOpen(false)}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
